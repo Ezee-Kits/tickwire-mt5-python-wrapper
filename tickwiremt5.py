@@ -101,6 +101,7 @@ def last_error():
 # INTERNAL REQUEST FUNCTION
 # ============================================================
 
+
 def _REQUEST(METHOD, ENDPOINT, **kwargs):
 
     global LAST_ERROR
@@ -113,7 +114,7 @@ def _REQUEST(METHOD, ENDPOINT, **kwargs):
 
     try:
 
-        RESPONSE = SESSION.request(METHOD, URL, timeout=30, **kwargs)
+        RESPONSE = SESSION.request(METHOD, URL, timeout=50, **kwargs)
 
         RESPONSE.raise_for_status()
 
@@ -150,6 +151,7 @@ def _REQUEST(METHOD, ENDPOINT, **kwargs):
 # CONVERT MT5 TIMEFRAME TO TICKWIRE FORMAT
 # ==========================================
 
+
 def _convert_timeframe(timeframe):
 
     timeframe_map = {
@@ -168,10 +170,10 @@ def _convert_timeframe(timeframe):
     return timeframe_map.get(str(timeframe).upper())
 
 
+
 # ============================================================
 # SYMBOLS GET
 # ============================================================
-
 
 def symbols_get(group=None):
 
@@ -220,6 +222,8 @@ def symbols_get(group=None):
     return tuple(SimpleNamespace(name=SYMBOL) for SYMBOL in SYMBOLS)
 
 
+
+
 # ==========================================
 # SELECT SYMBOL
 # ==========================================
@@ -262,7 +266,6 @@ def symbol_select(symbol, enable=True):
     LAST_ERROR = (0, "Success")
 
     return True
-
 
 
 
@@ -320,10 +323,10 @@ def positions_get(symbol=None):
     return tuple(results)
 
 
+
 # ==========================================
 # GET CURRENT SYMBOL TICK
 # ==========================================
-
 
 def symbol_info_tick(symbol):
 
@@ -345,10 +348,10 @@ def symbol_info_tick(symbol):
         return None
 
 
+
 # ==========================================
 # GET ACCOUNT INFORMATION
 # ==========================================
-
 
 def account_info():
 
@@ -373,21 +376,32 @@ def account_info():
         return None
 
 
+
 # ==========================================
 # GET SYMBOL INFORMATION
 # ==========================================
-
 
 def symbol_info(symbol):
 
     encoded_symbol = quote(symbol, safe="")
 
+    # Get symbol specifications
     info = _REQUEST("GET", f"symbols/{encoded_symbol}/specification")
 
     if not isinstance(info, dict):
         return None
 
+    # Get current tick values
+    price_info = _REQUEST("GET", f"symbols/{encoded_symbol}/current-price")
+
+    if not isinstance(price_info, dict):
+        price_info = {}
+
     try:
+
+        profit_tick_value = price_info.get("profitTickValue")
+        loss_tick_value = price_info.get("lossTickValue")
+
         return SimpleNamespace(
             name=symbol,
             # Volume specifications
@@ -396,6 +410,15 @@ def symbol_info(symbol):
             volume_step=float(info["volumeStep"]),
             # Price specifications
             trade_tick_size=float(info["tickSize"]),
+            trade_tick_value=(
+                float(profit_tick_value) if profit_tick_value is not None else None
+            ),
+            trade_tick_value_profit=(
+                float(profit_tick_value) if profit_tick_value is not None else None
+            ),
+            trade_tick_value_loss=(
+                float(loss_tick_value) if loss_tick_value is not None else None
+            ),
             point=float(info["point"]),
             digits=int(info["digits"]),
             # Stop and freeze levels
@@ -408,9 +431,10 @@ def symbol_info(symbol):
 
 
 
-#==========================================
+
+# ==========================================
 # GET CURRENT + HISTORICAL CANDLES
-#==========================================
+# ==========================================
 
 def copy_rates_from_pos(symbol, timeframe, start_pos, count):
     global LAST_ERROR
@@ -601,10 +625,11 @@ def copy_rates_from_pos(symbol, timeframe, start_pos, count):
     return rates
 
 
+
+
 # ==========================================
 # SEND TRADE REQUEST
 # ==========================================
-
 
 def order_send(request):
 
